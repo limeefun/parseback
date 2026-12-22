@@ -36,6 +36,46 @@ def test_check(capsys):
     assert "20 passed" in capsys.readouterr().out
 
 
+def test_check_as_json(capsys):
+    assert main(["check", JINJA, "--template", JSON, "--json"]) == 0
+    out, err = capsys.readouterr()
+    report = json.loads(out)
+    assert report["ok"] is True
+    assert report["outcomes"][0] == {"probe": "content", "status": "pass", "detail": ""}
+    assert len(report["outcomes"]) == 20
+    assert err == ""
+
+
+def test_check_as_json_reports_failures(capsys):
+    assert main(["check", JINJA, "--template", str(FORMATS / "tags_named.json"), "--json"]) == 1
+    out, err = capsys.readouterr()
+    report = json.loads(out)
+    assert report["ok"] is False
+    assert any(outcome["probe"] == "one call" and outcome["status"] == "fail" for outcome in report["outcomes"])
+    assert err == ""
+
+
+def test_check_as_json_keeps_error_exit_code(capsys):
+    assert main(["check", JINJA, "--json"]) == 2
+    out, err = capsys.readouterr()
+    assert out == ""
+    assert "no response_template" in err
+
+
+def test_check_as_json_escapes_untrusted_detail(monkeypatch, capsys):
+    from parseback.prove import Outcome, Report
+
+    detail = "café\n\x1b[2J\x9b"
+    outcomes = [Outcome("content", "pass"), Outcome("one call", "fail", detail)]
+    monkeypatch.setattr("parseback.api.check", lambda *_args, **_kwargs: Report(outcomes))
+    assert main(["check", JINJA, "--template", JSON, "--json"]) == 1
+    out, err = capsys.readouterr()
+    assert out.isascii()
+    assert all(character.isprintable() or character == "\n" for character in out)
+    assert json.loads(out)["outcomes"][1] == {"probe": "one call", "status": "fail", "detail": detail}
+    assert err == ""
+
+
 def test_check_reads_what_powershell_writes(tmp_path):
     (tmp_path / "derived.json").write_text(Path(JSON).read_text("utf-8"), "utf-16")
     assert main(["check", JINJA, "--template", str(tmp_path / "derived.json")]) == 0
