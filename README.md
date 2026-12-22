@@ -86,7 +86,11 @@ $ parseback derive org/model               # print the response_template, and th
 $ parseback derive org/model --save DIR    # also put it in DIR/tokenizer_config.json, next to the tokenizer
 $ parseback check org/model                # prove the response_template that the model has
 $ parseback check org/model --template my.json
+$ parseback check org/model --json         # report outcomes as JSON
 ```
+
+With `--json`, `check` writes one object with `ok` and an `outcomes` array (each entry has `probe`, `status` and `detail`).
+Errors that prevent it from checking anything still go to standard error.
 
 The exit code is 0 if everything that the chat template can print is read back, 1 if something is not, and 2 if there
 is nothing to derive or to check. That makes `parseback check ./my-model` a good test for the repository of a model.
